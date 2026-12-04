@@ -22,10 +22,13 @@ Open `index.html` in a browser. No build step and no install.
   further out. The push is bigger when you answer quickly and when the word had time to fade first.
 - New words come in when nothing is due and you are keeping up, so the pace adapts to you.
   A word you already know on first sight skips ahead.
-- **Focus on new words:** with several units ticked, the last one in the list (the newest) is
-  the focus set. Its new words come in even while older units have reviews waiting, and older-unit
-  reviews are capped at about one card in five. Words you already know well (80%+ learned) and
-  older-unit words wait about 2.7 times longer before coming back.
+- **Focus on what you don't know yet:** words you know well (80%+ learned) wait about 4.6 times
+  longer before coming back, and mastered ones (95%+) about 7.8 times longer. While weaker words
+  still need work, well-known words get at most about one card in five, and spare practice goes
+  to the words you know least.
+- With several units ticked, the last one in the list (the newest) is the focus set: its new
+  words come in even while older units have reviews waiting, and older-unit words are treated
+  like well-known ones.
 - Each word has a **learned %** based on how much you get right: an exact answer scores 100%
   (less with hints), a close one gets partial credit for how near it was, and a miss scores 0.
   Recent answers count most, so six exact answers in a row reach 95%.

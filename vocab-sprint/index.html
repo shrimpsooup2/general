@@ -588,13 +588,18 @@ const Engine = (() => {
     return Math.pow(1 + (F * t) / (st.s * L), -0.5);
   }
 
-  // When a word is due, as a recall chance. Words in the set you're focusing on (the newest
-  // unit you ticked) that aren't yet strong come back at 85%. Words you already know well (80%+
-  // learned) and words from older units wait until 70%, about 2.7 times as long, so practice
-  // goes to the new words.
-  const R_RELAXED = 0.7;
+  // When a word is due, as a recall chance. Words you're still learning come back at 85%.
+  // Words you know well (80%+ learned) and words from older units wait until 60%, about
+  // 4.6 times as long; mastered words (95%+) wait until 50%, about 7.8 times as long.
   function threshold(c, st) {
-    return c.focus === false || mastery(st) >= 0.8 ? R_RELAXED : R_DUE;
+    const m = mastery(st);
+    if (m >= 0.95) return 0.5;
+    if (m >= 0.8 || c.focus === false) return 0.6;
+    return R_DUE;
+  }
+  // Words practice can spend less time on: known well, or from an older unit.
+  function background(c, st) {
+    return c.focus === false || mastery(st) >= 0.8;
   }
   function dueAt(st, L, r) {
     const k = r == null ? DUE_K : (Math.pow(r, -2) - 1) / F;
@@ -654,7 +659,7 @@ const Engine = (() => {
     let fragile = 0;
     const coolN = Math.min(3, cards.length - 1);
     const cool = new Set(coolN > 0 ? ses.shown.slice(-coolN) : []);
-    const otherIds = new Set(cards.filter((c) => c.focus === false).map((c) => c.id));
+    const bgIds = new Set(cards.filter((c) => states[c.id] && background(c, states[c.id])).map((c) => c.id));
     for (const c of cards) {
       const st = states[c.id];
       if (!st) { fresh.push(c); continue; }
@@ -664,14 +669,15 @@ const Engine = (() => {
       const item = { c, r };
       if (r >= threshold(c, st)) early.push(item);
       else if (st.s < 180) dueLearning.push(item);
-      else (c.focus === false ? dueOther : dueFocus).push(item);
+      else (background(c, st) ? dueOther : dueFocus).push(item);
     }
     const recent = ses.recent.slice(-8);
     const acc = recent.length ? recent.reduce((a, b) => a + b, 0) / recent.length : 1;
     const onRoll = recent.length >= 4 && recent.slice(-4).every((x) => x === 1);
-    // Old-unit reviews don't hold back new words, and at most one in every five cards is one.
+    // Reviews of well-known or older-unit words don't hold back new words, and while weaker
+    // words need work, at most one in every five cards is one of them.
     const dueCount = dueLearning.length + dueFocus.length;
-    const otherRecently = ses.shown.slice(-4).some((id) => otherIds.has(id));
+    const otherRecently = ses.shown.slice(-4).some((id) => bgIds.has(id));
     const byR = (a, b) => a.r - b.r;
     const keepingUp = acc >= 0.7 || fragile < 4;
     const freshFocus = fresh.filter((c) => c.focus !== false);
@@ -682,12 +688,12 @@ const Engine = (() => {
     if (dueLearning.length) return { card: dueLearning.sort(byR)[0].c, kind: "due" };
     if (dueFocus.length) return { card: dueFocus.sort(byR)[0].c, kind: "due" };
     if (dueOther.length && !otherRecently) return { card: dueOther.sort(byR)[0].c, kind: "due" };
-    // Nothing due: practice the focus words you know least, then anything else.
-    const earlyFocus = early.filter((x) => x.c.focus !== false);
+    // Nothing due: practice the weakest words that aren't known well, then anything else.
+    const earlyFocus = early.filter((x) => !background(x.c, states[x.c.id]));
     const byMastery = (a, b) => mastery(states[a.c.id]) - mastery(states[b.c.id]) || a.r - b.r;
     if (earlyFocus.length) return { card: earlyFocus.sort(byMastery)[0].c, kind: "extra", caughtUp: fresh.length === 0 };
     if (dueOther.length) return { card: dueOther.sort(byR)[0].c, kind: "due" };
-    if (early.length) return { card: early.sort(byR)[0].c, kind: "extra", caughtUp: fresh.length === 0 };
+    if (early.length) return { card: early.sort(byMastery)[0].c, kind: "extra", caughtUp: fresh.length === 0 };
     if (fresh.length) return { card: fresh[Math.floor(rnd() * fresh.length)], kind: "new" };
     // Tiny set with every card cooling down: take the one shown longest ago.
     const order = cards.slice().sort((a, b) => ses.shown.lastIndexOf(a.id) - ses.shown.lastIndexOf(b.id));
